@@ -1,6 +1,6 @@
 # Task Reminder App
 
-A fully offline, single-file personal task management and calendar web application. Double-click `index.html` to use — no server, no installation, no internet required.
+一款简洁的任务打卡工具，支持日历视图、拖入聊天记录自动提取日程、浏览器闹钟提醒，双击 index.html 即可使用，无需联网
 
 ## Features
 
