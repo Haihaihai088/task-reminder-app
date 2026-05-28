@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>任务打卡管理 - 本地离线版</title>
+<style>
+/* ===== CSS Reset & Variables ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#6366f1;--primary-light:#818cf8;--accent:#8b5cf6;
+  --bg:#f1f5f9;--card-bg:#ffffff;--text:#1e293b;--text-secondary:#64748b;
+  --border:#e2e8f0;--shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-md:0 4px 6px rgba(0,0,0,.07),0 2px 4px rgba(0,0,0,.06);
+  --radius:12px;--radius-sm:8px;
+  --danger:#ef4444;--warning:#f59e0b;--success:#10b981;
+  --high:#ef4444;--medium:#f59e0b;--low:#10b981;
+  --work:#3b82f6;--personal:#8b5cf6;--health:#10b981;--other:#6b7280;
+  --transition:200ms ease;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh}
+.container{max-width:1280px;margin:0 auto;padding:0 20px}
+
+/* ===== Header ===== */
+.header{background:var(--card-bg);box-shadow:var(--shadow);position:sticky;top:0;z-index:40}
+.header .container{display:flex;align-items:center;justify-content:space-between;padding-top:12px;padding-bottom:12px;flex-wrap:wrap;gap:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.logo h1{font-size:1.25rem;font-weight:700}
+.clock-area{text-align:center}
+.clock-area .time{font-size:1.3rem;font-weight:700;font-variant-numeric:tabular-nums}
+.clock-area .date{font-size:.8rem;color:var(--text-secondary)}
+.today-badge{display:flex;align-items:center;gap:8px;background:var(--bg);padding:6px 14px;border-radius:20px;font-weight:600;font-size:.9rem}
+.today-badge .count{background:var(--accent);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:.75rem}
+
+/* ===== Tab Navigation ===== */
+.tabs{display:flex;gap:4px;background:var(--card-bg);padding:4px;border-radius:var(--radius);box-shadow:var(--shadow);margin:20px 0}
+.tab-btn{flex:1;padding:10px 16px;border:none;background:transparent;border-radius:var(--radius-sm);cursor:pointer;font-size:.9rem;font-weight:500;color:var(--text-secondary);transition:all var(--transition);display:flex;align-items:center;justify-content:center;gap:6px}
+.tab-btn:hover{background:#f1f5f9}
+.tab-btn.active{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;box-shadow:var(--shadow)}
+
+/* ===== Main Layout ===== */
+.main-grid{display:grid;grid-template-columns:1fr 320px;gap:24px;margin-bottom:24px}
+@media(max-width:900px){.main-grid{grid-template-columns:1fr}}
+
+/* ===== Cards ===== */
+.card{background:var(--card-bg);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:20px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.card-header h2{font-size:1.2rem;font-weight:700}
+
+/* ===== Buttons ===== */
+.btn{padding:8px 16px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-size:.875rem;font-weight:500;transition:all var(--transition);display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px)}
+.btn-outline{background:var(--bg);color:var(--text);border:1px solid var(--border)}
+.btn-outline:hover{background:var(--border)}
+.btn-sm{padding:4px 10px;font-size:.8rem}
+.btn-danger{background:#fee2e2;color:var(--danger)}
+.btn-danger:hover{background:#fecaca}
+
+/* ===== Filter Pills ===== */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.filter-pill{padding:6px 16px;border-radius:20px;border:1px solid var(--border);background:var(--card-bg);cursor:pointer;font-size:.85rem;font-weight:500;transition:all var(--transition);white-space:nowrap}
+.filter-pill:hover{background:#f1f5f9}
+.filter-pill.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* ===== Search ===== */
+.search-wrap{position:relative;margin-bottom:16px}
+.search-wrap input{width:100%;padding:10px 12px 10px 36px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;transition:border-color var(--transition)}
+.search-wrap input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+.search-wrap .search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-secondary);font-size:1rem}
+
+/* ===== Task List ===== */
+.task-list{display:flex;flex-direction:column;gap:10px}
+.task-card{background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;transition:all var(--transition);border-left:4px solid var(--border)}
+.task-card:hover{box-shadow:var(--shadow-md)}
+.task-card.priority-high{border-left-color:var(--high)}
+.task-card.priority-medium{border-left-color:var(--medium)}
+.task-card.priority-low{border-left-color:var(--low)}
+.task-card.completed{opacity:.65}
+.task-card.overdue{border:2px solid var(--danger)}
+.task-card .task-header{display:flex;align-items:flex-start;gap:10px}
+.task-card .task-check{width:22px;height:22px;border-radius:50%;border:2px solid #cbd5e1;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all var(--transition);margin-top:2px}
+.task-card .task-check:hover{border-color:var(--primary)}
+.task-card .task-check.checked{background:var(--success);border-color:var(--success);color:#fff}
+.task-card .task-body{flex:1;min-width:0}
+.task-card .task-title{font-weight:600;font-size:.95rem}
+.task-card .task-title.done{text-decoration:line-through;color:var(--text-secondary)}
+.task-card .task-desc{font-size:.82rem;color:var(--text-secondary);margin-top:2px}
+.task-card .task-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:.8rem;color:var(--text-secondary)}
+.task-card .task-actions{display:flex;gap:6px;flex-shrink:0}
+.badge{font-size:.72rem;padding:2px 8px;border-radius:10px;font-weight:600;white-space:nowrap}
+.badge-high{background:#fee2e2;color:var(--high)}
+.badge-medium{background:#fef3c7;color:#92400e}
+.badge-low{background:#d1fae5;color:#065f46}
+.badge-cat{background:#f1f5f9;color:var(--text-secondary)}
+.overdue-label{color:var(--danger);font-weight:600}
+.completed-label{color:var(--success);font-weight:500}
+
+/* ===== Stats ===== */
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat-card{background:var(--card-bg);border-radius:var(--radius-sm);padding:14px;text-align:center;box-shadow:var(--shadow)}
+.stat-card .stat-num{font-size:1.6rem;font-weight:700;color:var(--primary)}
+.stat-card .stat-label{font-size:.78rem;color:var(--text-secondary)}
+.stat-card:nth-child(2) .stat-num{color:var(--success)}
+.stat-card:nth-child(3) .stat-num{color:var(--warning)}
+
+/* ===== Sidebar ===== */
+.sidebar .card h3{font-size:1rem;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.upcoming-item{background:var(--bg);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px;border:1px solid var(--border)}
+.upcoming-item .u-header{display:flex;justify-content:space-between;align-items:center}
+.upcoming-item .u-title{font-weight:600;font-size:.88rem}
+.upcoming-item .u-time{font-size:.8rem;color:var(--text-secondary)}
+.upcoming-item .u-countdown{font-size:.8rem;font-weight:700}
+.upcoming-item .u-countdown.urgent{color:var(--danger)}
+.upcoming-item .u-meta{display:flex;align-items:center;gap:6px;margin-top:4px}
+
+/* ===== Settings ===== */
+.setting-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.setting-row label{font-size:.88rem}
+.toggle{position:relative;display:inline-block;width:44px;height:24px}
+.toggle input{display:none}
+.toggle .slider{position:absolute;inset:0;background:#cbd5e1;border-radius:12px;cursor:pointer;transition:background var(--transition)}
+.toggle .slider::after{content:'';position:absolute;width:18px;height:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:transform var(--transition)}
+.toggle input:checked+.slider{background:var(--primary)}
+.toggle input:checked+.slider::after{transform:translateX(20px)}
+select.styled{width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.88rem;outline:none;background:var(--card-bg)}
+
+/* ===== Quick Add ===== */
+.quick-add{display:flex;flex-direction:column;gap:8px}
+.quick-add input,.quick-add select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.88rem;outline:none}
+.quick-add input:focus,.quick-add select:focus{border-color:var(--primary)}
+
+/* ===== Alarm Cards ===== */
+.alarm-card{background:linear-gradient(135deg,#fef3c7,#fde68a);border:1px solid #f59e0b;border-radius:var(--radius-sm);padding:12px;margin-bottom:8px}
+.alarm-card.warning{background:linear-gradient(135deg,#fee2e2,#fecaca);border-color:var(--danger)}
+.alarm-card .a-header{display:flex;justify-content:space-between;align-items:center}
+.alarm-card .a-title{font-weight:700;font-size:.88rem}
+.alarm-card .a-countdown{text-align:right}
+.alarm-card .a-countdown .num{font-size:1.5rem;font-weight:700;line-height:1}
+.alarm-card .a-countdown .unit{font-size:.7rem;color:var(--text-secondary)}
+
+/* ===== Modal ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card-bg);border-radius:var(--radius);box-shadow:0 20px 60px rgba(0,0,0,.15);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;animation:slideUp .25s ease-out}
+@keyframes slideUp{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0}
+.modal-header h2{font-size:1.2rem;font-weight:700}
+.modal-close{width:32px;height:32px;border-radius:50%;border:none;background:var(--bg);cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:background var(--transition)}
+.modal-close:hover{background:var(--border)}
+.modal-body{padding:20px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-weight:600;font-size:.88rem;margin-bottom:6px}
+.form-group input,.form-group textarea,.form-group select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;font-family:inherit;outline:none;transition:border-color var(--transition)}
+.form-group input:focus,.form-group textarea:focus,.form-group select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cat-options{display:flex;gap:8px;flex-wrap:wrap}
+.cat-option input[type="radio"]{display:none}
+.cat-option span{display:block;padding:6px 16px;border-radius:20px;font-size:.82rem;font-weight:500;cursor:pointer;border:1px solid var(--border);transition:all var(--transition)}
+.cat-option input:checked+span{background:var(--primary);color:#fff;border-color:var(--primary)}
+.form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+
+/* ===== Calendar ===== */
+.calendar-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.calendar-nav h3{font-size:1.15rem;font-weight:700}
+.calendar-nav button{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--card-bg);cursor:pointer;font-size:1rem;transition:all var(--transition)}
+.calendar-nav button:hover{background:var(--bg)}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.calendar-grid .day-header{text-align:center;font-size:.8rem;font-weight:600;color:var(--text-secondary);padding:8px 0}
+.calendar-grid .day-cell{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:var(--radius-sm);cursor:pointer;font-size:.9rem;transition:all var(--transition);position:relative}
+.calendar-grid .day-cell:hover{background:#f1f5f9}
+.calendar-grid .day-cell.other{color:#cbd5e1}
+.calendar-grid .day-cell.today{background:var(--primary);color:#fff;font-weight:700}
+.calendar-grid .day-cell.selected{box-shadow:inset 0 0 0 2px var(--primary)}
+.calendar-grid .day-cell .dots{display:flex;gap:2px;margin-top:2px}
+.calendar-grid .day-cell .dot{width:5px;height:5px;border-radius:50%}
+.calendar-grid .day-cell.today .dot{background:#fff}
+.day-tasks{margin-top:16px}
+.day-tasks h4{font-weight:600;margin-bottom:8px}
+.day-task{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg);border-radius:var(--radius-sm);margin-bottom:6px;font-size:.88rem}
+.day-task .dt-title{font-weight:500}
+.day-task .dt-time{font-size:.8rem;color:var(--text-secondary)}
+
+/* ===== Chat Import ===== */
+.drop-zone{border:2px dashed #cbd5e1;border-radius:var(--radius);padding:40px 20px;text-align:center;cursor:pointer;transition:all var(--transition);margin-bottom:16px}
+.drop-zone:hover,.drop-zone.dragover{border-color:var(--primary);background:#eef2ff}
+.drop-zone .dz-icon{font-size:3rem;margin-bottom:8px}
+.drop-zone .dz-text{font-size:.9rem;color:var(--text-secondary)}
+.paste-area textarea{width:100%;height:120px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.85rem;font-family:monospace;resize:vertical;outline:none}
+.paste-area textarea:focus{border-color:var(--primary)}
+.parse-actions{display:flex;gap:10px;margin:12px 0}
+.parse-results h3{font-size:1rem;font-weight:600;margin-bottom:12px}
+.parsed-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg);border-radius:var(--radius-sm);margin-bottom:8px;border:1px solid var(--border)}
+.parsed-item input[type="checkbox"]{width:18px;height:18px;cursor:pointer}
+.parsed-item .pi-info{flex:1}
+.parsed-item .pi-date{font-weight:600;font-size:.85rem}
+.parsed-item .pi-title{font-size:.85rem;color:var(--text-secondary)}
+.parsed-item .pi-edit{font-size:.8rem;padding:2px 8px;background:transparent;border:1px solid var(--border);border-radius:4px;width:100%;margin-top:2px}
+
+/* ===== Toast ===== */
+.toast-container{position:fixed;top:16px;right:16px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 18px;border-radius:var(--radius-sm);font-size:.88rem;font-weight:500;box-shadow:var(--shadow-md);animation:slideUp .25s ease-out;max-width:360px}
+.toast.success{background:#d1fae5;color:#065f46;border-left:4px solid var(--success)}
+.toast.error{background:#fee2e2;color:#991b1b;border-left:4px solid var(--danger)}
+.toast.info{background:#dbeafe;color:#1e40af;border-left:4px solid var(--primary)}
+.toast.warning{background:#fef3c7;color:#92400e;border-left:4px solid var(--warning)}
+
+/* ===== Visual Alert ===== */
+.visual-alert{position:fixed;bottom:20px;right:20px;z-index:150;max-width:380px;border-radius:var(--radius);padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.15);animation:slideUp .3s ease-out}
+.visual-alert.alert-warning{background:#fffbeb;border-left:4px solid var(--warning)}
+.visual-alert.alert-danger{background:#fef2f2;border-left:4px solid var(--danger)}
+.visual-alert .va-header{display:flex;align-items:flex-start;gap:10px}
+.visual-alert .va-title{font-weight:700;font-size:.9rem}
+.visual-alert .va-msg{font-size:.82rem;margin:4px 0}
+.visual-alert .va-actions{display:flex;gap:8px;margin-top:10px}
+
+/* ===== Footer ===== */
+.footer{text-align:center;padding:16px 0;color:var(--text-secondary);font-size:.8rem;border-top:1px solid var(--border);margin-top:24px}
+
+/* ===== Empty State ===== */
+.empty-state{text-align:center;padding:40px 20px;color:var(--text-secondary)}
+.empty-state .empty-icon{font-size:3rem;margin-bottom:12px;opacity:.4}
+.empty-state p{font-size:.95rem}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+
+/* Utility */
+.hidden{display:none!important}
+.flex{display:flex!important}
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<header class="header">
+  <div class="container">
+    <div class="logo">
+      <div class="logo-icon">&#x1F514;</div>
+      <h1>任务打卡管理</h1>
+    </div>
+    <div class="clock-area">
+      <div class="time" id="current-time">00:00:00</div>
+      <div class="date" id="current-date">加载中...</div>
+    </div>
+    <div class="today-badge">
+      &#x1F4CB; 今日任务 <span class="count" id="today-task-count">0</span>
+    </div>
+  </div>
+</header>
+
+<!-- ===== MAIN ===== -->
+<div class="container">
+
+<!-- Tab Navigation -->
+<div class="tabs">
+  <button class="tab-btn active" data-view="list">&#x1F4CB; 列表视图</button>
+  <button class="tab-btn" data-view="calendar">&#x1F4C5; 日历视图</button>
+  <button class="tab-btn" data-view="import">&#x1F4E5; 导入聊天记录</button>
+</div>
+
+<!-- ===== LIST VIEW ===== -->
+<div id="view-list">
+  <div class="main-grid">
+    <div>
+      <!-- Task Management -->
+      <div class="card">
+        <div class="card-header">
+          <h2>&#x1F4CB; 任务管理</h2>
+          <button class="btn btn-primary" id="add-task-btn">+ 添加新任务</button>
+        </div>
+        <div class="filters">
+          <button class="filter-pill active" data-filter="all">全部</button>
+          <button class="filter-pill" data-filter="today">今日</button>
+          <button class="filter-pill" data-filter="upcoming">即将到来</button>
+          <button class="filter-pill" data-filter="completed">已完成</button>
+        </div>
+        <div class="search-wrap">
+          <span class="search-icon">&#x1F50D;</span>
+          <input type="text" id="task-search" placeholder="搜索任务标题、描述...">
+        </div>
+        <div class="task-list" id="task-list"></div>
+      </div>
+
+      <!-- Statistics -->
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-num" id="total-tasks">0</div><div class="stat-label">总任务数</div></div>
+        <div class="stat-card"><div class="stat-num" id="completed-tasks">0</div><div class="stat-label">已完成</div></div>
+        <div class="stat-card"><div class="stat-num" id="pending-tasks">0</div><div class="stat-label">待处理</div></div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="card">
+        <h3>&#x23F0; 即将到来的任务</h3>
+        <div id="upcoming-list"></div>
+      </div>
+      <div class="card">
+        <h3>&#x1F514; 提醒设置</h3>
+        <div class="setting-row">
+          <label>启用通知</label>
+          <label class="toggle"><input type="checkbox" id="notification-toggle" checked><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label>声音提醒</label>
+          <label class="toggle"><input type="checkbox" id="sound-toggle" checked><span class="slider"></span></label>
+        </div>
+        <div class="setting-row" style="flex-direction:column;align-items:stretch">
+          <label style="margin-bottom:6px">提醒时间（提前）</label>
+          <select class="styled" id="reminder-time">
+            <option value="5">5 分钟</option>
+            <option value="10" selected>10 分钟</option>
+            <option value="15">15 分钟</option>
+            <option value="30">30 分钟</option>
+            <option value="60">60 分钟</option>
+          </select>
+        </div>
+      </div>
+      <div class="card">
+        <h3>&#x26A1; 快速添加</h3>
+        <div class="quick-add">
+          <input type="text" id="quick-title" placeholder="任务标题">
+          <input type="datetime-local" id="quick-datetime">
+          <select id="quick-priority">
+            <option value="high">高优先级</option>
+            <option value="medium" selected>中优先级</option>
+            <option value="low">低优先级</option>
+          </select>
+          <button class="btn btn-primary" id="quick-add-btn" style="justify-content:center">添加任务</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>&#x1F514; 活动闹钟</h3>
+        <div id="alarm-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CALENDAR VIEW ===== -->
+<div id="view-calendar" class="hidden">
+  <div class="card">
+    <div class="calendar-nav">
+      <button id="cal-prev">&#x25C0;</button>
+      <h3 id="cal-month-label">2024年1月</h3>
+      <button id="cal-next">&#x25B6;</button>
+    </div>
+    <div class="calendar-grid" id="calendar-grid">
+      <div class="day-header">日</div><div class="day-header">一</div><div class="day-header">二</div><div class="day-header">三</div><div class="day-header">四</div><div class="day-header">五</div><div class="day-header">六</div>
+    </div>
+    <div class="day-tasks" id="day-tasks">
+      <h4>&#x1F4C5; 点击日期查看当天任务</h4>
+      <p style="color:var(--text-secondary);font-size:.88rem">选中日期后这里会显示该日任务，你也可以点击按钮添加新任务</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== IMPORT VIEW ===== -->
+<div id="view-import" class="hidden">
+  <div class="card">
+    <h2 style="margin-bottom:16px">&#x1F4E5; 导入聊天记录</h2>
+    <p style="color:var(--text-secondary);font-size:.88rem;margin-bottom:16px">拖入 .txt 文件或在下方粘贴聊天记录文本，自动识别时间和事件并标记到日历</p>
+
+    <!-- Drop Zone -->
+    <div class="drop-zone" id="drop-zone">
+      <div class="dz-icon">&#x1F4C1;</div>
+      <div class="dz-text">拖放 .txt 聊天记录文件到此处</div>
+      <div style="color:var(--text-secondary);font-size:.8rem;margin-top:6px">支持微信、QQ、Telegram等常见导出格式</div>
+    </div>
+
+    <!-- Paste Area -->
+    <div class="paste-area">
+      <textarea id="paste-input" placeholder="在这里粘贴你要解析的聊天记录"></textarea>
+    </div>
+    <div class="parse-actions">
+      <button class="btn btn-primary" id="parse-btn">&#x1F50D; 解析文本</button>
+      <button class="btn btn-outline" id="clear-parse-btn">清空</button>
+    </div>
+
+    <!-- Results -->
+    <div class="parse-results" id="parse-results"></div>
+  </div>
+</div>
+
+</div><!-- /container -->
+
+<!-- ===== FOOTER ===== -->
+<footer class="footer">
+  <div class="container">
+    任务打卡管理 &copy; 2025 &mdash; 数据存储在您的浏览器本地，无需联网
+  </div>
+</footer>
+
+<!-- ===== TASK MODAL ===== -->
+<div class="modal-overlay" id="task-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">添加新任务</h2>
+      <button class="modal-close" id="close-modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="task-form">
+        <input type="hidden" id="task-id">
+        <div class="form-group">
+          <label>任务标题 *</label>
+          <input type="text" id="task-title" required placeholder="输入任务标题">
+        </div>
+        <div class="form-group">
+          <label>描述</label>
+          <textarea id="task-description" rows="3" placeholder="输入任务描述（可选）"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>日期和时间 *</label>
+            <input type="datetime-local" id="task-datetime" required>
+          </div>
+          <div class="form-group">
+            <label>优先级</label>
+            <select id="task-priority">
+              <option value="high">高优先级</option>
+              <option value="medium" selected>中优先级</option>
+              <option value="low">低优先级</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>分类</label>
+          <div class="cat-options" id="cat-options">
+            <label class="cat-option"><input type="radio" name="category" value="work" checked><span>工作</span></label>
+            <label class="cat-option"><input type="radio" name="category" value="personal"><span>个人</span></label>
+            <label class="cat-option"><input type="radio" name="category" value="health"><span>健康</span></label>
+            <label class="cat-option"><input type="radio" name="category" value="other"><span>其他</span></label>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" id="cancel-modal">取消</button>
+          <button type="submit" class="btn btn-primary" id="save-task">保存任务</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ============================================================
+// STORAGE SERVICE
+// ============================================================
+const STORAGE_KEY = 'taskreminder_tasks';
+const SETTINGS_KEY = 'taskreminder_settings';
+
+const defaultSettings = {
+  notificationsEnabled: true,
+  soundEnabled: true,
+  reminderTime: 10,
+  currentView: 'list'
+};
+
+function loadTasks() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch(e) { return []; }
+}
+function saveTasks(tasks) { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+function loadSettings() {
+  try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; }
+  catch(e) { return { ...defaultSettings }; }
+}
+function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+
+function genId() { return Date.now().toString(36) + Math.random().toString(36).substr(2, 6); }
+
+// Task CRUD
+function getAllTasks() { return loadTasks(); }
+function getTask(id) { return loadTasks().find(t => t.id === id); }
+function addTask(task) {
+  const tasks = loadTasks();
+  task.id = genId();
+  task.createdAt = new Date().toISOString();
+  task.completed = false;
+  task.completedAt = null;
+  task.notified = false;
+  task.source = task.source || 'manual';
+  tasks.push(task);
+  saveTasks(tasks);
+  return task;
+}
+function updateTask(task) {
+  const tasks = loadTasks();
+  const idx = tasks.findIndex(t => t.id === task.id);
+  if (idx !== -1) { tasks[idx] = task; saveTasks(tasks); }
+  return task;
+}
+function saveTask(task) {
+  return task.id ? updateTask(task) : addTask(task);
+}
+function deleteTask(id) {
+  const tasks = loadTasks().filter(t => t.id !== id);
+  saveTasks(tasks);
+}
+function toggleComplete(id) {
+  const task = getTask(id);
+  if (task) {
+    task.completed = !task.completed;
+    task.completedAt = task.completed ? new Date().toISOString() : null;
+    updateTask(task);
+  }
+  return task;
+}
+
+// Filter & Search
+function filterTasks(filter) {
+  const tasks = loadTasks();
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+  switch(filter) {
+    case 'today': return tasks.filter(t => { const d = new Date(t.datetime); return d >= today && d < tomorrow && !t.completed; });
+    case 'upcoming': return tasks.filter(t => new Date(t.datetime) >= now && !t.completed);
+    case 'completed': return tasks.filter(t => t.completed);
+    default: return tasks;
+  }
+}
+function searchTasks(query) {
+  const q = query.toLowerCase();
+  return loadTasks().filter(t => t.title.toLowerCase().includes(q) || (t.description||'').toLowerCase().includes(q) || t.category.toLowerCase().includes(q));
+}
+function getStats() {
+  const tasks = loadTasks();
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+  return {
+    total: tasks.length,
+    completed: tasks.filter(t => t.completed).length,
+    pending: tasks.filter(t => !t.completed).length,
+    today: tasks.filter(t => { const d = new Date(t.datetime); return d >= today && d < tomorrow && !t.completed; }).length
+  };
+}
+
+// ============================================================
+// AUDIO SERVICE (Web Audio API - no external files needed)
+// ============================================================
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  return audioCtx;
+}
+function playBeep(freq=800, duration=200, type='square') {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration/1000);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + duration/1000);
+  } catch(e) {}
+}
+function playAlarmBeep() {
+  const ctx = getAudioCtx();
+  [0, 150, 300].forEach((delay, i) => {
+    setTimeout(() => playBeep(880, 120, 'square'), delay);
+  });
+}
+function playSuccessSound() {
+  playBeep(523, 100, 'sine');
+  setTimeout(() => playBeep(659, 100, 'sine'), 100);
+  setTimeout(() => playBeep(784, 200, 'sine'), 200);
+}
+function playCelebrationSound() {
+  [523, 659, 784, 1047].forEach((freq, i) => {
+    setTimeout(() => playBeep(freq, 150, 'sine'), i * 120);
+  });
+}
+
+// ============================================================
+// TOAST NOTIFICATIONS
+// ============================================================
+function showToast(msg, type='info') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`; el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(() => el.remove(), 300); }, 3000);
+}
+
+// ============================================================
+// ESCAPE HTML
+// ============================================================
+function esc(str) { const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+
+// ============================================================
+// TASK MANAGER (List View)
+// ============================================================
+let currentFilter = 'all';
+let currentSearch = '';
+
+function renderAll() {
+  renderTasks();
+  renderUpcoming();
+  renderAlarms();
+  updateStats();
+}
+
+function renderTasks() {
+  let tasks = currentSearch.trim() ? searchTasks(currentSearch) : filterTasks(currentFilter);
+
+  // Apply search on top of filter if both active
+  if (!currentSearch.trim()) {
+    tasks = filterTasks(currentFilter);
+  } else {
+    tasks = searchTasks(currentSearch);
+  }
+
+  // Sort: incomplete first, then by datetime, then priority
+  tasks.sort((a, b) => {
+    if (a.completed !== b.completed) return a.completed ? 1 : -1;
+    const da = new Date(a.datetime), db = new Date(b.datetime);
+    if (da - db !== 0) return da - db;
+    const pri = {high:1,medium:2,low:3};
+    return (pri[a.priority]||2) - (pri[b.priority]||2);
+  });
+
+  const container = document.getElementById('task-list');
+  if (tasks.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#x1F4CB;</div><p>还没有任务</p><p style="font-size:.82rem">点击"添加新任务"开始吧</p></div>';
+    return;
+  }
+  container.innerHTML = tasks.map(t => renderTaskCard(t)).join('');
+}
+
+function renderTaskCard(t) {
+  const d = new Date(t.datetime);
+  const isOverdue = !t.completed && d < new Date();
+  const dateStr = d.toLocaleDateString('zh-CN', {weekday:'short',month:'short',day:'numeric'});
+  const timeStr = d.toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'});
+  const priLabel = {high:'高',medium:'中',low:'低'}[t.priority]||'中';
+
+  return `
+    <div class="task-card priority-${t.priority} ${t.completed?'completed':''} ${isOverdue?'overdue':''}">
+      <div class="task-header">
+        <div class="task-check ${t.completed?'checked':''}" data-id="${t.id}" title="${t.completed?'标记未完成':'标记完成'}">${t.completed?'&#x2713;':''}</div>
+        <div class="task-body">
+          <div class="task-title ${t.completed?'done':''}">${esc(t.title)}</div>
+          ${t.description ? `<div class="task-desc">${esc(t.description)}</div>` : ''}
+          <div class="task-meta">
+            <span>&#x1F4C5; ${dateStr}</span>
+            <span>&#x1F556; ${timeStr}</span>
+            ${isOverdue ? '<span class="overdue-label">&#x26A0; 已过期</span>' : ''}
+            ${t.completed ? `<span class="completed-label">&#x2705; 已完成于 ${new Date(t.completedAt).toLocaleDateString('zh-CN')}</span>` : ''}
+            <span class="badge badge-${t.priority}">${priLabel}</span>
+            <span class="badge badge-cat">${t.category}</span>
+          </div>
+        </div>
+        <div class="task-actions">
+          ${!t.completed ? `<button class="btn btn-sm btn-outline edit-btn" data-id="${t.id}">&#x270F; 编辑</button>` : ''}
+          <button class="btn btn-sm btn-danger delete-btn" data-id="${t.id}">&#x1F5D1; 删除</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderUpcoming() {
+  const tasks = loadTasks().filter(t => !t.completed && new Date(t.datetime) > new Date())
+    .sort((a, b) => new Date(a.datetime) - new Date(b.datetime)).slice(0, 5);
+  const container = document.getElementById('upcoming-list');
+  if (tasks.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#x1F4C5;</div><p style="font-size:.82rem">没有即将到来的任务</p></div>';
+    return;
+  }
+  container.innerHTML = tasks.map(t => {
+    const d = new Date(t.datetime);
+    const diff = d - new Date();
+    const h = Math.floor(diff/(1000*60*60)), m = Math.floor((diff%(1000*60*60))/(1000*60));
+    let countdown = h > 24 ? `${Math.floor(h/24)}天后` : h > 0 ? `${h}小时${m}分钟` : `${m}分钟后`;
+    return `
+      <div class="upcoming-item">
+        <div class="u-header">
+          <span class="u-title">${esc(t.title)}</span>
+          <span class="u-countdown ${h<1?'urgent':''}">${countdown}</span>
+        </div>
+        <div class="u-time">${d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</div>
+        <div class="u-meta"><span class="badge badge-${t.priority}">${({high:'高',medium:'中',low:'低'})[t.priority]}</span><span style="font-size:.78rem;color:var(--text-secondary)">${t.category}</span></div>
+      </div>`;
+  }).join('');
+}
+
+function renderAlarms() {
+  const tasks = loadTasks().filter(t => !t.completed);
+  const now = new Date();
+  const settings = loadSettings();
+  const alarmTasks = tasks.filter(t => {
+    const d = new Date(t.datetime);
+    const diff = d - now;
+    return diff <= settings.reminderTime * 60 * 1000 && diff > 0;
+  }).sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+
+  const container = document.getElementById('alarm-list');
+  if (alarmTasks.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#x1F515;</div><p style="font-size:.82rem">没有活动闹钟</p></div>';
+    return;
+  }
+  container.innerHTML = alarmTasks.map(t => {
+    const diff = new Date(t.datetime) - now;
+    const mins = Math.floor(diff / 60000);
+    return `
+      <div class="alarm-card ${mins<5?'warning':''}">
+        <div class="a-header">
+          <div><div class="a-title">${esc(t.title)}</div><div style="font-size:.78rem">${new Date(t.datetime).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</div></div>
+          <div class="a-countdown"><div class="num">${mins}</div><div class="unit">分钟</div></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  const s = getStats();
+  document.getElementById('total-tasks').textContent = s.total;
+  document.getElementById('completed-tasks').textContent = s.completed;
+  document.getElementById('pending-tasks').textContent = s.pending;
+  document.getElementById('today-task-count').textContent = s.today;
+}
+
+// ============================================================
+// CALENDAR VIEW
+// ============================================================
+let calYear, calMonth, selectedDate;
+
+function initCalendar() {
+  const now = new Date();
+  calYear = now.getFullYear();
+  calMonth = now.getMonth();
+  selectedDate = new Date(calYear, calMonth, now.getDate());
+  renderCalendar();
+}
+
+function renderCalendar() {
+  document.getElementById('cal-month-label').textContent = `${calYear}年 ${calMonth + 1}月`;
+
+  const grid = document.getElementById('calendar-grid');
+  // Clear old cells (keep header)
+  grid.querySelectorAll('.day-cell').forEach(c => c.remove());
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const daysInPrev = new Date(calYear, calMonth, 0).getDate();
+  const today = new Date();
+  const tasks = loadTasks();
+  const selTs = selectedDate ? selectedDate.getTime() : null;
+
+  // Build date -> tasks map
+  const taskMap = {};
+  tasks.forEach(t => {
+    if (t.completed) return;
+    const key = t.datetime.split('T')[0];
+    if (!taskMap[key]) taskMap[key] = [];
+    taskMap[key].push(t);
+  });
+
+  // Previous month days
+  for (let i = firstDay - 1; i >= 0; i--) {
+    const day = daysInPrev - i;
+    const d = new Date(calYear, calMonth - 1, day);
+    grid.appendChild(createDayCell(day, d, true, taskMap, today, selTs));
+  }
+  // Current month days
+  for (let day = 1; day <= daysInMonth; day++) {
+    const d = new Date(calYear, calMonth, day);
+    grid.appendChild(createDayCell(day, d, false, taskMap, today, selTs));
+  }
+  // Next month days
+  const totalCells = firstDay + daysInMonth;
+  const remaining = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+  for (let day = 1; day <= remaining; day++) {
+    const d = new Date(calYear, calMonth + 1, day);
+    grid.appendChild(createDayCell(day, d, true, taskMap, today, selTs));
+  }
+
+  renderDayTasks();
+}
+
+function createDayCell(day, date, isOther, taskMap, today, selTs) {
+  const cell = document.createElement('div');
+  cell.className = 'day-cell';
+  if (isOther) cell.classList.add('other');
+  const dateStr = date.toISOString().split('T')[0];
+  const isToday = date.toDateString() === today.toDateString();
+  if (isToday) cell.classList.add('today');
+  if (selTs && date.toDateString() === new Date(selTs).toDateString()) cell.classList.add('selected');
+
+  cell.innerHTML = `<span>${day}</span>`;
+  const dayTasks = taskMap[dateStr] || [];
+  if (dayTasks.length > 0) {
+    const dots = document.createElement('div');
+    dots.className = 'dots';
+    const colors = dayTasks.slice(0, 3).map(t => ({
+      high: 'var(--high)', medium: 'var(--medium)', low: 'var(--low)'
+    }[t.priority] || 'var(--primary)'));
+    [...new Set(colors)].forEach(c => {
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = c;
+      dots.appendChild(dot);
+    });
+    cell.appendChild(dots);
+  }
+
+  cell.addEventListener('click', () => {
+    selectedDate = date;
+    document.querySelectorAll('.day-cell.selected').forEach(c => c.classList.remove('selected'));
+    cell.classList.add('selected');
+    renderDayTasks();
+  });
+
+  return cell;
+}
+
+function renderDayTasks() {
+  if (!selectedDate) return;
+  const container = document.getElementById('day-tasks');
+  const dateStr = selectedDate.toISOString().split('T')[0];
+  const tasks = loadTasks().filter(t => t.datetime.split('T')[0] === dateStr);
+
+  container.innerHTML = `
+    <h4>&#x1F4C5; ${selectedDate.toLocaleDateString('zh-CN', {month:'long',day:'numeric',weekday:'long'})} 的任务</h4>
+    ${tasks.length === 0 ? '<p style="color:var(--text-secondary);font-size:.88rem">当天暂无任务</p>' : tasks.map(t => `
+      <div class="day-task priority-${t.priority}" style="border-left:4px solid ${{high:'var(--high)',medium:'var(--medium)',low:'var(--low)'}[t.priority]}">
+        <div>
+          <div class="dt-title">${t.completed ? '<s>' : ''}${esc(t.title)}${t.completed ? '</s>' : ''}</div>
+          <div class="dt-time">${new Date(t.datetime).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})} &middot; ${t.category} &middot; ${({high:'高',medium:'中',low:'低'})[t.priority]}</div>
+        </div>
+        <div style="display:flex;gap:4px">
+          ${!t.completed ? `<button class="btn btn-sm btn-outline" onclick="editTask('${t.id}')">&#x270F;</button>` : ''}
+          <button class="btn btn-sm btn-danger" onclick="deleteTaskHandler('${t.id}')">&#x1F5D1;</button>
+        </div>
+      </div>
+    `).join('')}
+    <button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="addTaskForDate('${dateStr}')">+ 为此日期添加任务</button>
+  `;
+}
+
+function addTaskForDate(dateStr) {
+  openTaskModal(null, dateStr);
+}
+
+// ============================================================
+// CHAT IMPORT
+// ============================================================
+let parsedItems = [];
+
+// Regex patterns for timestamp extraction
+const TIME_PATTERNS = [
+  // ISO / standard: 2024-01-15 14:30:28
+  { regex: /(\d{4}[-\/]\d{1,2}[-\/]\d{1,2})\s+(\d{1,2}:\d{2}(?::\d{2})?)/g, dateGroup:1, timeGroup:2, dateFmt:'iso' },
+  // US: 01/15/2024 14:30
+  { regex: /(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}:\d{2})/g, dateGroup:null, timeGroup:null, dateFmt:'us' },
+  // Chinese: 2024年1月15日 14:30
+  { regex: /(\d{4})年(\d{1,2})月(\d{1,2})日\s*(\d{1,2}:\d{2})/g, dateGroup:null, timeGroup:null, dateFmt:'cn' },
+  // Bracketed: [2024-01-15 14:30:28]
+  { regex: /\[(\d{4}[-\/]\d{1,2}[-\/]\d{1,2})\s+(\d{1,2}:\d{2}(?::\d{2})?)\]/g, dateGroup:1, timeGroup:2, dateFmt:'iso' },
+  // Parenthesized
+  { regex: /\((\d{4}[-\/]\d{1,2}[-\/]\d{1,2})\s+(\d{1,2}:\d{2}(?::\d{2})?)\)/g, dateGroup:1, timeGroup:2, dateFmt:'iso' },
+];
+
+// Event-related keywords
+const EVENT_KEYWORDS = [
+  '会议', '开会', 'meeting', '讨论', '评审', 'review',
+  '截止', 'deadline', 'due', '到期', 'ddl', 'DDL',
+  '预约', 'appointment', '约了', '见面', '见面',
+  '提醒', 'remind', '记得', '别忘了', '别忘了',
+  '要', '需要', '必须', '安排', '计划',
+  '面试', '面谈', '培训', '出差', '提交', '发布', '上线',
+  '报告', '汇报', '演示', '演讲', '周会', '月会', '日报',
+];
+
+function parseText(text) {
+  const lines = text.split('\n');
+  const results = [];
+  const seen = new Set();
+
+  // Find timestamp lines and their context
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+
+    let match = null;
+    let parsedDate = null;
+
+    // Try ISO/chinese pattern first
+    for (const pattern of TIME_PATTERNS) {
+      let m;
+      pattern.regex.lastIndex = 0;
+      while ((m = pattern.regex.exec(line)) !== null) {
+        try {
+          if (pattern.dateFmt === 'iso') {
+            const d = m[pattern.dateGroup].replace(/\//g, '-');
+            const t = m[pattern.timeGroup];
+            const dt = new Date(`${d}T${t.length === 5 ? t + ':00' : t}`);
+            if (!isNaN(dt.getTime())) { parsedDate = dt; match = m; break; }
+          } else if (pattern.dateFmt === 'us') {
+            const dt = new Date(`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}T${m[4]}:00`);
+            if (!isNaN(dt.getTime())) { parsedDate = dt; match = m; break; }
+          } else if (pattern.dateFmt === 'cn') {
+            const dt = new Date(`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}T${m[4]}:00`);
+            if (!isNaN(dt.getTime())) { parsedDate = dt; match = m; break; }
+          }
+        } catch(e) {}
+      }
+      if (parsedDate) break;
+    }
+
+    // Try relative dates
+    if (!parsedDate) {
+      const relMatch = line.match(/(今天|明天|后天)\s*(\d{1,2}:\d{2})/);
+      if (relMatch) {
+        const now = new Date();
+        const offset = relMatch[1] === '今天' ? 0 : relMatch[1] === '明天' ? 1 : 2;
+        parsedDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+        const [h, m] = relMatch[2].split(':').map(Number);
+        parsedDate.setHours(h, m, 0, 0);
+        match = relMatch;
+      }
+    }
+
+    // Try standalone time on a line with event context
+    if (!parsedDate) {
+      const timeMatch = line.match(/^(\d{1,2}:\d{2}(?::\d{2})?)\s/);
+      if (timeMatch && i < lines.length - 1) {
+        // Check if next line has event keywords
+        const context = line + ' ' + (lines[i+1] || '');
+        if (EVENT_KEYWORDS.some(kw => context.toLowerCase().includes(kw.toLowerCase()))) {
+          const now = new Date();
+          const [h, m] = timeMatch[1].split(':').map(Number);
+          parsedDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+          match = timeMatch;
+        }
+      }
+    }
+
+    if (parsedDate && match) {
+      // Extract the "event title" — text around the timestamp
+      let title = line.replace(match[0], '').trim();
+      // Also check next line for context
+      if (!title && i + 1 < lines.length) {
+        title = lines[i+1].trim();
+      }
+
+      // Clean up common prefixes
+      title = title.replace(/^[-:：\s]+/, '').replace(/^[a-zA-Z0-9_]+[:：]/, '');
+      // If title is too long, truncate
+      if (title.length > 80) title = title.substring(0, 80) + '...';
+      // If no meaningful title, use the line content
+      if (!title || title.length < 2) {
+        title = line.replace(match[0], '').trim().substring(0, 80) || '(未命名事件)';
+      }
+
+      // Check for event keywords in title and surrounding context
+      const context = line + ' ' + (lines[i+1] || '') + ' ' + (lines[i+2] || '');
+
+      const dateKey = parsedDate.toISOString().split('T')[0] + '|' + title.substring(0, 30);
+      if (!seen.has(dateKey)) {
+        seen.add(dateKey);
+        results.push({
+          date: parsedDate.toISOString().split('T')[0],
+          time: parsedDate.toTimeString().split(' ')[0].substring(0, 5),
+          title: title,
+          rawLine: line,
+          hasKeyword: EVENT_KEYWORDS.some(kw => context.toLowerCase().includes(kw.toLowerCase())),
+        });
+      }
+    }
+  }
+
+  // Sort: keyword matches first, then by date
+  results.sort((a, b) => {
+    if (a.hasKeyword !== b.hasKeyword) return b.hasKeyword ? -1 : 1;
+    return (a.date + a.time).localeCompare(b.date + b.time);
+  });
+
+  return results;
+}
+
+function renderParseResults() {
+  const container = document.getElementById('parse-results');
+  if (parsedItems.length === 0) {
+    container.innerHTML = '';
+    return;
+  }
+
+  container.innerHTML = `
+    <h3>&#x1F4CB; 解析结果（勾选要导入的任务）</h3>
+    <div style="margin-bottom:8px;font-size:.82rem;color:var(--text-secondary)">
+      共识别 ${parsedItems.length} 条时间记录
+      <button class="btn btn-sm btn-outline" id="select-all-btn" style="margin-left:8px">全选</button>
+      <button class="btn btn-sm btn-outline" id="deselect-all-btn" style="margin-left:4px">取消全选</button>
+    </div>
+    ${parsedItems.map((item, i) => `
+      <div class="parsed-item ${item.hasKeyword ? 'keyword-match' : ''}">
+        <input type="checkbox" class="parse-checkbox" data-index="${i}" ${item.hasKeyword ? 'checked' : ''}>
+        <div class="pi-info">
+          <div class="pi-date">${item.date} ${item.time}</div>
+          <div class="pi-title">${esc(item.title)}</div>
+        </div>
+        ${item.hasKeyword ? '<span style="font-size:.72rem;background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:4px;white-space:nowrap">&#x1F4AC; 事件</span>' : ''}
+      </div>
+    `).join('')}
+    <button class="btn btn-primary" id="batch-import-btn" style="margin-top:12px">&#x1F4E5; 批量导入选中任务</button>
+  `;
+
+  // Events
+  document.getElementById('select-all-btn').addEventListener('click', () => {
+    container.querySelectorAll('.parse-checkbox').forEach(cb => cb.checked = true);
+  });
+  document.getElementById('deselect-all-btn').addEventListener('click', () => {
+    container.querySelectorAll('.parse-checkbox').forEach(cb => cb.checked = false);
+  });
+  document.getElementById('batch-import-btn').addEventListener('click', () => {
+    const checked = container.querySelectorAll('.parse-checkbox:checked');
+    let count = 0;
+    checked.forEach(cb => {
+      const item = parsedItems[parseInt(cb.dataset.index)];
+      const dt = new Date(`${item.date}T${item.time}:00`);
+      saveTask({
+        title: item.title,
+        description: item.rawLine,
+        datetime: dt.toISOString().slice(0, 16),
+        priority: item.hasKeyword ? 'high' : 'medium',
+        category: 'work',
+        source: 'chat_import'
+      });
+      count++;
+    });
+    showToast(`成功导入 ${count} 条任务到日历`, 'success');
+    parsedItems = [];
+    renderParseResults();
+    renderAll();
+    if (document.querySelector('.tab-btn[data-view="list"]')) {
+      switchView('list');
+    }
+  });
+}
+
+function handleFileDrop(file) {
+  if (!file.name.endsWith('.txt') && file.type !== 'text/plain') {
+    showToast('请拖入 .txt 文本文件', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const text = e.target.result;
+    document.getElementById('paste-input').value = text;
+    parsedItems = parseText(text);
+    renderParseResults();
+    if (parsedItems.length === 0) {
+      showToast('未识别到时间记录，请检查文件格式', 'warning');
+    } else {
+      showToast(`识别到 ${parsedItems.length} 条时间记录`, 'success');
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// ============================================================
+// NOTIFICATION SERVICE
+// ============================================================
+let alarmInterval = null;
+
+function startAlarmChecker() {
+  if (alarmInterval) clearInterval(alarmInterval);
+  alarmInterval = setInterval(checkAlarms, 30000);
+  setTimeout(checkAlarms, 1000);
+}
+
+function checkAlarms() {
+  const settings = loadSettings();
+  const tasks = loadTasks();
+  const now = new Date();
+  const tasksToNotify = tasks.filter(t => {
+    if (t.completed || t.notified) return false;
+    const diff = new Date(t.datetime) - now;
+    return diff <= settings.reminderTime * 60 * 1000 && diff > -60000;
+  });
+
+  tasksToNotify.forEach(t => {
+    triggerAlarm(t);
+    t.notified = true;
+    updateTask(t);
+  });
+
+  if (tasksToNotify.length > 0) renderAlarms();
+}
+
+function triggerAlarm(task) {
+  const settings = loadSettings();
+  const isOverdue = new Date(task.datetime) < new Date();
+
+  // Browser Notification
+  if (settings.notificationsEnabled && Notification.permission === 'granted') {
+    const title = isOverdue ? `⚠ 任务过期: ${task.title}` : `🔔 任务提醒: ${task.title}`;
+    const body = isOverdue
+      ? `"${task.title}" 已于 ${new Date(task.datetime).toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'})} 到期`
+      : `"${task.title}" 将于 ${new Date(task.datetime).toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'})} 到期`;
+    const n = new Notification(title, { body, tag: `task-${task.id}`, requireInteraction: true });
+    n.onclick = () => { window.focus(); n.close(); };
+    setTimeout(() => n.close(), 10000);
+  }
+
+  // Sound
+  if (settings.soundEnabled) playAlarmBeep();
+
+  // Visual Alert
+  showVisualAlert(task, isOverdue);
+}
+
+function showVisualAlert(task, isOverdue) {
+  const alert = document.createElement('div');
+  alert.className = `visual-alert ${isOverdue ? 'alert-danger' : 'alert-warning'}`;
+  alert.innerHTML = `
+    <div class="va-header">
+      <span style="font-size:1.3rem">${isOverdue ? '&#x26A0;' : '&#x1F514;'}</span>
+      <div>
+        <div class="va-title">${isOverdue ? '任务已过期！' : '任务提醒！'}</div>
+        <div class="va-msg"><strong>${esc(task.title)}</strong> &mdash; ${new Date(task.datetime).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})} &middot; ${({high:'高',medium:'中',low:'低'})[task.priority]}优先级</div>
+      </div>
+    </div>
+    <div class="va-actions">
+      <button class="btn btn-sm btn-outline dismiss-alert-btn">忽略</button>
+      <button class="btn btn-sm btn-primary view-task-btn">查看</button>
+    </div>
+  `;
+  document.body.appendChild(alert);
+  alert.querySelector('.dismiss-alert-btn').addEventListener('click', () => alert.remove());
+  alert.querySelector('.view-task-btn').addEventListener('click', () => { editTask(task.id); alert.remove(); });
+  setTimeout(() => { if (alert.parentNode) { alert.style.opacity='0'; alert.style.transition='opacity .3s'; setTimeout(() => alert.remove(), 300); } }, 30000);
+}
+
+function requestNotificationPermission() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default') {
+    Notification.requestPermission().then(p => {
+      if (p === 'granted') {
+        const toggle = document.getElementById('notification-toggle');
+        if (toggle) toggle.checked = true;
+        saveSettings({ ...loadSettings(), notificationsEnabled: true });
+      }
+    });
+  }
+}
+
+// ============================================================
+// MODAL & TASK OPERATIONS
+// ============================================================
+function openTaskModal(task, presetDate) {
+  const modal = document.getElementById('task-modal');
+  const form = document.getElementById('task-form');
+  document.getElementById('modal-title').textContent = task ? '编辑任务' : '添加新任务';
+  document.getElementById('save-task').textContent = task ? '更新任务' : '保存任务';
+
+  if (task) {
+    document.getElementById('task-id').value = task.id;
+    document.getElementById('task-title').value = task.title;
+    document.getElementById('task-description').value = task.description || '';
+    document.getElementById('task-datetime').value = task.datetime;
+    document.getElementById('task-priority').value = task.priority;
+    const catRadio = document.querySelector(`input[name="category"][value="${task.category}"]`);
+    if (catRadio) catRadio.checked = true;
+  } else {
+    form.reset();
+    document.getElementById('task-id').value = '';
+    const now = new Date();
+    now.setHours(now.getHours() + 1, 0, 0, 0);
+    if (presetDate) {
+      document.getElementById('task-datetime').value = `${presetDate}T${String(now.getHours()).padStart(2,'0')}:00`;
+    } else {
+      document.getElementById('task-datetime').value = now.toISOString().slice(0, 16);
+    }
+    document.querySelector('input[name="category"][value="work"]').checked = true;
+  }
+
+  modal.classList.add('show');
+  setTimeout(() => document.getElementById('task-title').focus(), 100);
+}
+
+function closeModal() {
+  document.getElementById('task-modal').classList.remove('show');
+}
+
+function saveTaskFromForm() {
+  const id = document.getElementById('task-id').value;
+  const title = document.getElementById('task-title').value.trim();
+  const description = document.getElementById('task-description').value.trim();
+  const datetime = document.getElementById('task-datetime').value;
+  const priority = document.getElementById('task-priority').value;
+  const category = document.querySelector('input[name="category"]:checked')?.value || 'work';
+
+  if (!title) { showToast('请输入任务标题', 'error'); return; }
+  if (!datetime) { showToast('请选择日期和时间', 'error'); return; }
+
+  if (id) {
+    const task = getTask(id);
+    if (task) {
+      task.title = title; task.description = description;
+      task.datetime = datetime; task.priority = priority;
+      task.category = category;
+      updateTask(task);
+    }
+  } else {
+    saveTask({ title, description, datetime, priority, category });
+  }
+
+  closeModal();
+  renderAll();
+  const settings = loadSettings();
+  if (settings.soundEnabled) playSuccessSound();
+  showToast(id ? '任务已更新' : '任务已添加', 'success');
+}
+
+function editTask(id) {
+  const task = getTask(id);
+  if (task) openTaskModal(task);
+}
+
+function deleteTaskHandler(id) {
+  if (confirm('确定要删除这个任务吗？')) {
+    deleteTask(id);
+    renderAll();
+    showToast('任务已删除', 'info');
+  }
+}
+
+function toggleTaskHandler(id) {
+  const task = toggleComplete(id);
+  if (task && task.completed) {
+    const settings = loadSettings();
+    if (settings.soundEnabled) playCelebrationSound();
+    showToast(`"${task.title}" 已完成！`, 'success');
+  }
+  renderAll();
+}
+
+function quickAddTask() {
+  const title = document.getElementById('quick-title').value.trim();
+  const datetime = document.getElementById('quick-datetime').value;
+  const priority = document.getElementById('quick-priority').value;
+  if (!title) { showToast('请输入任务标题', 'error'); return; }
+  if (!datetime) { showToast('请选择日期和时间', 'error'); return; }
+
+  saveTask({ title, description: '', datetime, priority, category: 'work' });
+  document.getElementById('quick-title').value = '';
+  const now = new Date(); now.setHours(now.getHours() + 1, 0, 0, 0);
+  document.getElementById('quick-datetime').value = now.toISOString().slice(0, 16);
+  renderAll();
+  const settings = loadSettings();
+  if (settings.soundEnabled) playSuccessSound();
+  showToast('快速任务已添加', 'success');
+}
+
+// ============================================================
+// VIEW SWITCHING
+// ============================================================
+function switchView(view) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.getElementById('view-list').classList.toggle('hidden', view !== 'list');
+  document.getElementById('view-calendar').classList.toggle('hidden', view !== 'calendar');
+  document.getElementById('view-import').classList.toggle('hidden', view !== 'import');
+  saveSettings({ ...loadSettings(), currentView: view });
+
+  if (view === 'calendar') {
+    initCalendar();
+  }
+  if (view === 'import') {
+    // Clear previous import state but keep textarea content
+    parsedItems = [];
+    renderParseResults();
+  }
+}
+
+// ============================================================
+// CLOCK
+// ============================================================
+function updateClock() {
+  const now = new Date();
+  document.getElementById('current-time').textContent = now.toLocaleTimeString('zh-CN', {hour12:false});
+  document.getElementById('current-date').textContent = now.toLocaleDateString('zh-CN', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+}
+
+// ============================================================
+// EVENT BINDINGS & INIT
+// ============================================================
+function bindEvents() {
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+
+  // Filter pills
+  document.querySelectorAll('.filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      renderTasks();
+    });
+  });
+
+  // Search
+  document.getElementById('task-search').addEventListener('input', (e) => {
+    currentSearch = e.target.value;
+    renderTasks();
+  });
+
+  // Task list delegation (check, edit, delete)
+  document.getElementById('task-list').addEventListener('click', (e) => {
+    const check = e.target.closest('.task-check');
+    const editBtn = e.target.closest('.edit-btn');
+    const deleteBtn = e.target.closest('.delete-btn');
+    if (check) { toggleTaskHandler(check.dataset.id); }
+    if (editBtn) { editTask(editBtn.dataset.id); }
+    if (deleteBtn) { deleteTaskHandler(deleteBtn.dataset.id); }
+  });
+
+  // Add task button
+  document.getElementById('add-task-btn').addEventListener('click', () => openTaskModal());
+
+  // Quick add
+  document.getElementById('quick-add-btn').addEventListener('click', quickAddTask);
+
+  // Modal events
+  document.getElementById('task-form').addEventListener('submit', (e) => { e.preventDefault(); saveTaskFromForm(); });
+  document.getElementById('close-modal').addEventListener('click', closeModal);
+  document.getElementById('cancel-modal').addEventListener('click', closeModal);
+  document.getElementById('task-modal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeModal(); });
+
+  // Settings
+  document.getElementById('notification-toggle').addEventListener('change', function() {
+    saveSettings({ ...loadSettings(), notificationsEnabled: this.checked });
+    if (this.checked) requestNotificationPermission();
+  });
+  document.getElementById('sound-toggle').addEventListener('change', function() {
+    saveSettings({ ...loadSettings(), soundEnabled: this.checked });
+  });
+  document.getElementById('reminder-time').addEventListener('change', function() {
+    saveSettings({ ...loadSettings(), reminderTime: parseInt(this.value) });
+    renderAlarms();
+  });
+
+  // Calendar nav
+  document.getElementById('cal-prev').addEventListener('click', () => {
+    calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; }
+    selectedDate = new Date(calYear, calMonth, 1);
+    renderCalendar();
+  });
+  document.getElementById('cal-next').addEventListener('click', () => {
+    calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; }
+    selectedDate = new Date(calYear, calMonth, 1);
+    renderCalendar();
+  });
+
+  // Chat import - drop zone
+  const dropZone = document.getElementById('drop-zone');
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('dragover'); });
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFileDrop(file);
+  });
+  dropZone.addEventListener('click', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.txt,text/plain';
+    input.onchange = (e) => { if (e.target.files[0]) handleFileDrop(e.target.files[0]); };
+    input.click();
+  });
+
+  // Chat import - parse button
+  document.getElementById('parse-btn').addEventListener('click', () => {
+    const text = document.getElementById('paste-input').value.trim();
+    if (!text) { showToast('请先粘贴或拖入聊天记录', 'warning'); return; }
+    parsedItems = parseText(text);
+    renderParseResults();
+    if (parsedItems.length === 0) {
+      showToast('未识别到时间记录，请检查文本格式', 'warning');
+    } else {
+      showToast(`识别到 ${parsedItems.length} 条时间记录`, 'success');
+    }
+  });
+
+  // Chat import - clear button
+  document.getElementById('clear-parse-btn').addEventListener('click', () => {
+    document.getElementById('paste-input').value = '';
+    parsedItems = [];
+    renderParseResults();
+  });
+
+  // Quick datetime default
+  const now = new Date(); now.setHours(now.getHours() + 1, 0, 0, 0);
+  document.getElementById('quick-datetime').value = now.toISOString().slice(0, 16);
+  document.getElementById('quick-datetime').min = new Date().toISOString().slice(0, 16);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  bindEvents();
+
+  // Load saved settings
+  const settings = loadSettings();
+  document.getElementById('notification-toggle').checked = settings.notificationsEnabled;
+  document.getElementById('sound-toggle').checked = settings.soundEnabled;
+  document.getElementById('reminder-time').value = settings.reminderTime;
+
+  // Apply saved view
+  if (settings.currentView) {
+    switchView(settings.currentView);
+  }
+
+  // Clock
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // Alarm checker
+  startAlarmChecker();
+
+  // Notifications
+  requestNotificationPermission();
+
+  // Initial render
+  renderAll();
+
+  showToast('欢迎使用任务打卡管理！数据保存在浏览器本地', 'info');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
